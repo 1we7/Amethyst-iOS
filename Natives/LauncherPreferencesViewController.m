@@ -197,6 +197,21 @@
               @"type": self.typeSwitch,
               @"enableCondition": whenNotInGame
             },
+            @{@"key": @"jit_now",
+              @"hasDetail": @YES,
+              @"icon": @"bolt.fill",
+              @"type": self.typeButton,
+              @"enableCondition": whenNotInGame,
+              @"action": ^void(){
+                  [(LauncherNavigationController *)self.navigationController enableJITNow];
+              }
+            },
+            @{@"key": @"auto_jit",
+              @"hasDetail": @YES,
+              @"icon": @"bolt.circle",
+              @"type": self.typeSwitch,
+              @"enableCondition": whenNotInGame
+            },
             @{@"key": @"builtin_jit_pair",
               @"hasDetail": @YES,
               @"icon": @"link.badge.plus",

@@ -425,6 +425,22 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
 static BOOL builtinJITFailed;
 
+// Activates JIT without launching the game (Settings button and "JIT at launch").
+- (void)enableJITNow {
+    if (isJITEnabled(false)) {
+        showDialog(@"JIT", localize(@"login.jit.enabled", nil));
+        return;
+    }
+    // invokeAfterJITEnabled drops the version lists (meant for a game launch): keep them.
+    NSMutableArray *local = localVersionList, *remote = remoteVersionList;
+    [self invokeAfterJITEnabled:^{
+        self.progressText.text = nil;
+        showDialog(@"JIT", localize(@"login.jit.enabled", nil));
+    }];
+    localVersionList = local;
+    remoteVersionList = remote;
+}
+
 - (void)invokeAfterJITEnabled:(void(^)(void))handler {
     localVersionList = remoteVersionList = nil;
     BOOL hasTrollStoreJIT = getEntitlementValue(@"jb.pmap_cs.custom_trust");
@@ -493,6 +509,7 @@ static BOOL builtinJITFailed;
             if (builtinJITFailed && !isJITEnabled(false)) {
                 [alert dismissViewControllerAnimated:YES completion:nil];
                 [self setInteractionEnabled:YES forDownloading:NO];
+                self.progressText.text = nil;
                 return;
             }
             [alert dismissViewControllerAnimated:YES completion:handler];

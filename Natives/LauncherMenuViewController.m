@@ -143,7 +143,12 @@
             [self displayProgress:localize(@"login.jit.enabled", nil)];
             [self displayProgress:nil];
         } else if (@available(iOS 17.0, *)) {
-            // enabling JIT for 17.0+ is done when we actually launch the game
+            // enabling JIT for 17.0+ is done when we actually launch the game, unless asked at launch
+            if (getPrefBool(@"general.auto_jit")) {
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                    [contentNavigationController enableJITNow];
+                });
+            }
         } else {
             [self enableJITWithAltKit];
         }

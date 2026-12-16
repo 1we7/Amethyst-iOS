@@ -341,6 +341,10 @@
 
 "preference.title.builtin_jit" = "Built-in JIT (no StikDebug)";
 "preference.detail.builtin_jit" = "Enables JIT with a helper inside this app (StikJIT), using the StikDebug universal script. Needs iOS 17.4+, a pairing file, LocalDevVPN connected and an install with get-task-allow. Off = use StikDebug / TrollStore as before.";
+"preference.title.jit_now" = "Enable JIT now";
+"preference.detail.jit_now" = "Activates JIT immediately with the selected method, without launching the game.";
+"preference.title.auto_jit" = "Enable JIT at launch";
+"preference.detail.auto_jit" = "Activates JIT automatically when the app opens.";
 "preference.title.builtin_jit_pair" = "Pair this device (iOS 27)";
 "preference.detail.builtin_jit_pair" = "iOS 27 only: pairs this device with itself through Settings > Privacy & Security > Developer Mode, no computer needed.";
 "preference.title.builtin_jit_import" = "Import pairing file";

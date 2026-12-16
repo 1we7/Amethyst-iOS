@@ -78,6 +78,7 @@
             @"force_landscape": @NO,
             @"debug_fps": @NO,
             @"builtin_jit": @NO,
+            @"auto_jit": @NO,
             @"appicon": @"AppIcon-Light"
         };
         [defaults[@"general"] addEntriesFromDictionary:general];
