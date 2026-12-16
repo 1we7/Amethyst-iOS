@@ -7,7 +7,13 @@ workflows:
       xcode: latest
     scripts:
       - name: Submodules
-        script: git submodule update --init --recursive
+        script: |
+          set -e
+          git submodule update --init --recursive
+          # MobileGlues is "update = none" in .gitmodules: Codemagic cannot fetch its perfetto
+          # submodule (Android only). Fetch it here without that one.
+          git submodule update --init --checkout Natives/external/MobileGlues
+          git -C Natives/external/MobileGlues -c submodule.src/main/cpp/3rdparty/perfetto.update=none submodule update --init --recursive
       - name: Install tools and JDK 8
         script: |
           set -e
