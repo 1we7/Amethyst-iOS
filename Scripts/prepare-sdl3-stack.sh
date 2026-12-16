@@ -9,7 +9,7 @@
 # (AGPL-3.0, see its LICENSE and licenses/). The GLFW.java compatibility patch below is
 # adapted from its Scripts/build-javaapp.sh.
 #
-# Needs: macOS + Xcode, JDK 8 (BOOTJDK), cmake, ninja, automake, libtool, gh (GH_TOKEN), python3.
+# Needs: macOS + Xcode, JDK 8 (BOOTJDK), cmake, ninja, automake, libtool, python3 (gh optional).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,9 +33,13 @@ mkdir -p "$FLAME/Runtime/Frameworks" "$FLAME/Runtime/SDL3"
 latest_asset() { # latest_asset <tag-prefix> <asset-name> <dest>
   local tag
   tag="$(gh release list --repo FlameLaunchers/FlameLauncher-SDL3 --limit 50 --json tagName -q '.[].tagName' 2>/dev/null | grep "^$1" | head -1 || true)"
+  # Without GH_TOKEN (e.g. Codemagic) gh cannot list releases: use public tags and URLs.
+  [ -n "$tag" ] || tag="$(git ls-remote --tags --refs "$FLAME_REPO" | sed 's#.*refs/tags/##' | grep "^$1" | sort -V | tail -1 || true)"
   [ -n "$tag" ] || return 1
   echo "   release $tag"
-  gh release download "$tag" --repo FlameLaunchers/FlameLauncher-SDL3 --pattern "$2" --dir "$3" --clobber
+  mkdir -p "$3"
+  curl -sS -L --fail --retry 3 -o "$3/$2" \
+    "https://github.com/FlameLaunchers/FlameLauncher-SDL3/releases/download/$tag/$2"
 }
 
 echo "==> LWJGL $LWJGL_VERSION natives"

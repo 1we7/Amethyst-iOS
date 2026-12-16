@@ -1,0 +1,31 @@
+workflows:
+  ipa:
+    name: Build IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+    scripts:
+      - name: Submodules
+        script: git submodule update --init --recursive
+      - name: Install tools and JDK 8
+        script: |
+          set -e
+          brew install ldid make cmake ninja automake libtool wget gh
+          /usr/libexec/java_home -v 1.8 >/dev/null 2>&1 || brew install --cask zulu@8
+          echo "JAVA_HOME=$(/usr/libexec/java_home -v 1.8)" >> "$CM_ENV"
+          command -v rustup >/dev/null || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          export PATH="$HOME/.cargo/bin:$PATH"
+          echo "PATH=$PATH" >> "$CM_ENV"
+          rustup target add aarch64-apple-ios
+          xcodebuild -version
+      - name: Build LWJGL 3.4.3 + SDL3 stack
+        script: |
+          export BOOTJDK="$JAVA_HOME/bin"
+          ./Scripts/prepare-sdl3-stack.sh
+      - name: Build IPA
+        script: |
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+          make -j"$(sysctl -n hw.ncpu)" dsym package PLATFORM=2 SLIMMED=1 BOOTJDK="$JAVA_HOME/bin"
+    artifacts:
+      - artifacts/*.ipa
