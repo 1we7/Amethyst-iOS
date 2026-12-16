@@ -349,5 +349,7 @@
 "preference.detail.builtin_jit_pair" = "iOS 27 only: pairs this device with itself through Settings > Privacy & Security > Developer Mode, no computer needed.";
 "preference.title.builtin_jit_import" = "Import pairing file";
 "preference.detail.builtin_jit_import" = "Import a pairing file made on a computer (iloader, idevice_pair, Impactor...). It is stored in Documents/StikJIT/pairingFile.plist.";
+"preference.title.builtin_jit_unpair" = "Delete pairing file";
+"preference.detail.builtin_jit_unpair" = "Pairing and import are greyed out while a pairing file exists. Delete it to pair again.";
 "preference.title.builtin_jit_check" = "Check built-in JIT";
 "preference.detail.builtin_jit_check" = "Checks that LocalDevVPN is reachable and prepares the Developer Disk Image. Run it once before launching the game.";

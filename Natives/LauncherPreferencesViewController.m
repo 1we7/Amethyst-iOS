@@ -43,6 +43,7 @@
             }
             case JITPairingPhasePaired: {
                 [NSNotificationCenter.defaultCenter removeObserver:token];
+                [self.tableView reloadData];
                 [self dismissViewControllerAnimated:YES completion:^{
                     showDialog(localize(@"preference.title.builtin_jit_pair", nil), @"Paired. You can now turn on built-in JIT.");
                 }];
@@ -69,6 +70,7 @@
     NSData *data = [NSData dataWithContentsOfURL:urls.firstObject];
     NSError *error;
     if (data.length && [JITBuiltIn storePairingData:data error:&error]) {
+        [self.tableView reloadData];
         showDialog(localize(@"preference.title.builtin_jit_import", nil), @"Pairing file imported.");
     } else {
         showDialog(localize(@"Error", nil), error.localizedDescription ?: @"Could not read that file.");
@@ -217,7 +219,7 @@
               @"icon": @"link.badge.plus",
               @"type": self.typeButton,
               @"enableCondition": ^BOOL(){
-                  return whenNotInGame() && JITPairing.isSupported;
+                  return whenNotInGame() && JITPairing.isSupported && !JITBuiltIn.hasPairingFile;
               },
               @"action": ^void(){
                   [self startOnDevicePairing];
@@ -227,11 +229,26 @@
               @"hasDetail": @YES,
               @"icon": @"square.and.arrow.down",
               @"type": self.typeButton,
-              @"enableCondition": whenNotInGame,
+              @"enableCondition": ^BOOL(){
+                  return whenNotInGame() && !JITBuiltIn.hasPairingFile;
+              },
               @"action": ^void(){
                   UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
                   picker.delegate = self;
                   [self presentViewController:picker animated:YES completion:nil];
+              }
+            },
+            @{@"key": @"builtin_jit_unpair",
+              @"hasDetail": @YES,
+              @"icon": @"xmark.circle",
+              @"type": self.typeButton,
+              @"destructive": @YES,
+              @"enableCondition": ^BOOL(){
+                  return whenNotInGame() && JITBuiltIn.hasPairingFile;
+              },
+              @"action": ^void(){
+                  [JITBuiltIn deletePairingFile];
+                  [self.tableView reloadData];
               }
             },
             @{@"key": @"builtin_jit_check",
