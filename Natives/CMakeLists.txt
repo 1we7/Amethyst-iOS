@@ -208,6 +208,8 @@ target_link_libraries(AngelAuraAmethyst
   "-framework UnzipKit"
   "-framework WebKit"
   "-weak_framework SafariServices"
+  "-weak_framework BackgroundTasks"
+  "-framework UserNotifications"
 )
 # On-device pairing (iOS 27) needs the Rust library built by `make rppairing`; without it the app still builds.
 if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/build/libhusk_rppairing.a")
