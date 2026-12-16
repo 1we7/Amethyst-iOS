@@ -60,6 +60,12 @@ else
 fi
 
 echo "==> spirv-cross / shaderc / MobileGlues (patched for iOS)"
+# Force the iPhoneOS SDK: on Codemagic shaderc came out as Mac Catalyst (platform 6).
+sed -i '' 's/-DCMAKE_SYSTEM_NAME=iOS/-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos/' \
+  "$FLAME/Scripts/build-spirv-cross.sh" "$FLAME/Scripts/build-shaderc.sh"
+# If the platform check still fails, print how it was compiled.
+sed -i '' 's/^case "$plats" in "2 ") ;; \*) /&grep -E "CMAKE_(OSX|SYSTEM|C_COMPILER:)" "$WORK\/build\/CMakeCache.txt"; grep -m3 -E "isysroot|-target" "$WORK\/build\/build.ninja"; env | grep -E "SDK|DEPLOY|FLAGS|^CC=|^CXX="; /' \
+  "$FLAME/Scripts/build-shaderc.sh"
 (cd "$FLAME" && ./Scripts/build-spirv-cross.sh)
 (cd "$FLAME" && ./Scripts/build-shaderc.sh ios)
 
@@ -74,7 +80,7 @@ git -C "$WORK/mg" submodule update --init --recursive --depth 1 -q
 git -C "$WORK/mg" apply "$FLAME/patches/mobileglues.patch"
 MGSRC="$WORK/mg/MobileGlues-cpp"
 cmake -S "$MGSRC" -B "$MGSRC/build-ios" -G Ninja \
-  -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DMACOS=ON -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$MGSRC/build-ios" -j"$JOBS" >/dev/null
 [ -f "$MGSRC/build-ios/libmobileglues.dylib" ] || { echo "MobileGlues build failed"; exit 1; }
