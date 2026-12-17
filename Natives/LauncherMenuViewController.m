@@ -212,23 +212,38 @@
 
     cell.textLabel.text = [self.options[indexPath.row] title];
     
-    UIImage *origImage = [UIImage systemImageNamed:[self.options[indexPath.row]
-        performSelector:@selector(imageName)]];
-    if (origImage) {
-        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 40)];
-        UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext*_Nonnull myContext) {
-            CGFloat scaleFactor = 40/origImage.size.height;
-            [origImage drawInRect:CGRectMake(20 - origImage.size.width*scaleFactor/2, 0, origImage.size.width*scaleFactor, 40)];
+    // Every tab icon lives in the same 40x40 canvas. A reused cell must not keep the previous row's image,
+    // and SF Symbols must be fitted inside the canvas (their aspect ratio varies a lot) instead of being
+    // scaled to the full height, which made the wide ones overflow and get cropped.
+    NSString *iconName = [self.options[indexPath.row] performSelector:@selector(imageName)];
+    const CGFloat canvas = 40, symbolBox = 30;
+    cell.imageView.image = nil;
+    cell.imageView.contentMode = UIViewContentModeCenter;
+    cell.imageView.clipsToBounds = YES;
+    cell.imageView.layer.magnificationFilter = kCAFilterLinear;
+    cell.imageView.layer.minificationFilter = kCAFilterLinear;
+    
+    UIImage *origImage = iconName.length ? [UIImage systemImageNamed:iconName] : nil;
+    if (origImage && origImage.size.width > 0 && origImage.size.height > 0) {
+        CGFloat ratio = MIN(symbolBox / origImage.size.width, symbolBox / origImage.size.height);
+        CGSize fitted = CGSizeMake(origImage.size.width * ratio, origImage.size.height * ratio);
+        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(canvas, canvas)];
+        UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            [origImage drawInRect:CGRectMake((canvas - fitted.width) / 2, (canvas - fitted.height) / 2, fitted.width, fitted.height)];
         }];
         cell.imageView.image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    } else if (iconName.length) {
+        UIImage *asset = [UIImage imageNamed:iconName];
+        if (asset) {
+            cell.imageView.layer.magnificationFilter = kCAFilterNearest;
+            cell.imageView.layer.minificationFilter = kCAFilterNearest;
+            cell.imageView.image = [asset _imageWithSize:CGSizeMake(canvas, canvas)];
+        }
     }
-    
-    if (cell.imageView.image == nil) {
-        cell.imageView.layer.magnificationFilter = kCAFilterNearest;
-        cell.imageView.layer.minificationFilter = kCAFilterNearest;
-        cell.imageView.image = [UIImage imageNamed:[self.options[indexPath.row]
-            performSelector:@selector(imageName)]];
-        cell.imageView.image = [cell.imageView.image _imageWithSize:CGSizeMake(40, 40)];
+    if (!cell.imageView.image) {
+        // Keep the text aligned with the other rows even when a row has no icon
+        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(canvas, canvas)];
+        cell.imageView.image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {}];
     }
     return cell;
 }
