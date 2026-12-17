@@ -484,4 +484,4 @@ clean:
 
 		
 
-.PHONY: all clean check native java jre package dsym deploy help
+.PHONY: all clean check native java jre package dsym deploy help jithelper rppairing assets payload dep_mg
