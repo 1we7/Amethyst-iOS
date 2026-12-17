@@ -426,8 +426,17 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 static BOOL builtinJITFailed;
 
 // Activates JIT without launching the game (Settings button and "JIT at launch").
+// Updates the JIT status line at the bottom of the side menu.
+- (void)showJITEnabledInMenu {
+    UIViewController *menu = [(UINavigationController *)self.splitViewController.viewControllers[0] viewControllers].firstObject;
+    if (![menu respondsToSelector:@selector(displayProgress:)]) return;
+    [menu performSelector:@selector(displayProgress:) withObject:localize(@"login.jit.enabled", nil)];
+    [menu performSelector:@selector(displayProgress:) withObject:nil];
+}
+
 - (void)enableJITNow {
     if (isJITEnabled(false)) {
+        [self showJITEnabledInMenu];
         showDialog(@"JIT", localize(@"login.jit.enabled", nil));
         return;
     }
@@ -435,6 +444,7 @@ static BOOL builtinJITFailed;
     NSMutableArray *local = localVersionList, *remote = remoteVersionList;
     [self invokeAfterJITEnabled:^{
         self.progressText.text = nil;
+        [self showJITEnabledInMenu];
         showDialog(@"JIT", localize(@"login.jit.enabled", nil));
     }];
     localVersionList = local;

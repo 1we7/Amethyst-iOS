@@ -148,6 +148,10 @@
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
                     [contentNavigationController enableJITNow];
                 });
+            } else {
+                // Don't leave "Checking for JIT" spinning: nothing is being checked at this point.
+                [self displayProgress:@"JIT: enabled when you press Play"];
+                [self displayProgress:nil];
             }
         } else {
             [self enableJITWithAltKit];
