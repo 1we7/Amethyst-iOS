@@ -1,5 +1,8 @@
 #import <dlfcn.h>
 #import <Security/Security.h>
+#import <arpa/inet.h>
+#import <dns_sd.h>
+#import <net/if.h>
 #import "JITBuiltIn.h"
 #import "LauncherPreferences.h"
 #import "utils.h"
@@ -21,6 +24,83 @@ static NSString *const kHelperFile = @"AmethystJITHelper.appex";
 @end
 
 static NSMutableArray *sRunning;
+
+#pragma mark RemotePairing port
+
+// iOS picks the RemotePairing port at boot (StikJIT only assumes 49152), so ask Bonjour for it.
+// Same idea as Husk's RemotePairingPortDiscovery. Everything below runs on the finder's queue.
+@interface AMEPortFinder : NSObject {
+@public
+    dispatch_queue_t _queue;
+    DNSServiceRef _browse;
+    NSMutableArray<NSValue *> *_resolves;
+    uint16_t _port;
+    BOOL _done;
+    void (^_completion)(uint16_t);
+}
+- (void)finish;
+@end
+
+static BOOL isLocalInterface(uint32_t index) {
+    return index == kDNSServiceInterfaceIndexLocalOnly || index == if_nametoindex("lo0");
+}
+
+static void resolvedCallback(DNSServiceRef ref, DNSServiceFlags flags, uint32_t index, DNSServiceErrorType error,
+                             const char *fullname, const char *host, uint16_t port, uint16_t txtLength,
+                             const unsigned char *txt, void *context) {
+    AMEPortFinder *finder = (__bridge AMEPortFinder *)context;
+    if (error != kDNSServiceErr_NoError || finder->_done) return;
+    // This device's own advertisement wins; otherwise keep the first answer until the timeout.
+    if (isLocalInterface(index)) {
+        finder->_port = ntohs(port);
+        dispatch_async(finder->_queue, ^{ [finder finish]; });
+    } else if (!finder->_port) {
+        finder->_port = ntohs(port);
+    }
+}
+
+static void foundCallback(DNSServiceRef ref, DNSServiceFlags flags, uint32_t index, DNSServiceErrorType error,
+                          const char *name, const char *type, const char *domain, void *context) {
+    AMEPortFinder *finder = (__bridge AMEPortFinder *)context;
+    if (error != kDNSServiceErr_NoError || finder->_done || !(flags & kDNSServiceFlagsAdd)) return;
+    DNSServiceRef resolve = NULL;
+    if (DNSServiceResolve(&resolve, 0, index, name, type, domain, resolvedCallback, context) != kDNSServiceErr_NoError) return;
+    DNSServiceSetDispatchQueue(resolve, finder->_queue);
+    [finder->_resolves addObject:[NSValue valueWithPointer:resolve]];
+}
+
+@implementation AMEPortFinder
+
+- (void)finish {
+    if (_done) return;
+    _done = YES;
+    for (NSValue *v in _resolves) DNSServiceRefDeallocate((DNSServiceRef)v.pointerValue);
+    if (_browse) DNSServiceRefDeallocate(_browse);
+    uint16_t port = _port;
+    void (^completion)(uint16_t) = _completion;
+    dispatch_async(dispatch_get_main_queue(), ^{ completion(port); });
+}
+
+/// Calls back on the main queue, with 0 when nothing was found.
++ (void)findPort:(void (^)(uint16_t))completion {
+    AMEPortFinder *finder = [AMEPortFinder new];
+    finder->_queue = dispatch_queue_create("org.angelauramc.amethyst.rsd-port", DISPATCH_QUEUE_SERIAL);
+    finder->_resolves = [NSMutableArray new];
+    finder->_completion = completion;
+    dispatch_async(finder->_queue, ^{
+        DNSServiceRef browse = NULL;
+        if (DNSServiceBrowse(&browse, 0, 0, "_remotepairing._tcp", NULL, foundCallback, (__bridge void *)finder) != kDNSServiceErr_NoError) {
+            [finder finish];
+            return;
+        }
+        finder->_browse = browse;
+        DNSServiceSetDispatchQueue(browse, finder->_queue);
+    });
+    // This block also keeps the finder alive while the callbacks can still run.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), finder->_queue, ^{ [finder finish]; });
+}
+
+@end
 
 @implementation JITBuiltIn
 
@@ -137,22 +217,33 @@ static NSMutableArray *sRunning;
     return [d base64EncodedStringWithOptions:0];
 }
 
++ (void)sendOnDiscoveredPort:(NSDictionary *)request
+                     started:(void (^)(void))started
+                  completion:(void (^)(BOOL, NSString *))completion {
+    [AMEPortFinder findPort:^(uint16_t port) {
+        NSLog(@"[JITBuiltIn] RemotePairing port: %d (0 = not found, StikJIT default)", port);
+        NSMutableDictionary *full = [request mutableCopy];
+        if (port) full[@"rsdPort"] = @(port);
+        [self sendRequest:full started:started completion:completion];
+    }];
+}
+
 + (void)enableJITWithScript:(NSString *)script forceScript:(BOOL)forceScript
                     started:(void (^)(void))started completion:(void (^)(BOOL, NSString *))completion {
     NSString *err;
     NSString *pairing = [self pairingBase64OrNil:&err];
     if (!pairing) { completion(NO, err); return; }
     NSString *scriptB64 = [[script dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0];
-    [self sendRequest:@{@"operation": @"enable", @"targetPID": @(getpid()), @"pairingData": pairing,
-                        @"scriptBase64": scriptB64, @"forceScript": @(forceScript)}
-              started:started completion:completion];
+    [self sendOnDiscoveredPort:@{@"operation": @"enable", @"targetPID": @(getpid()), @"pairingData": pairing,
+                                 @"scriptBase64": scriptB64, @"forceScript": @(forceScript)}
+                       started:started completion:completion];
 }
 
 + (void)prepareWithCompletion:(void (^)(BOOL, NSString *))completion {
     NSString *err;
     NSString *pairing = [self pairingBase64OrNil:&err];
     if (!pairing) { completion(NO, err); return; }
-    [self sendRequest:@{@"operation": @"prepare", @"pairingData": pairing} started:nil completion:completion];
+    [self sendOnDiscoveredPort:@{@"operation": @"prepare", @"pairingData": pairing} started:nil completion:completion];
 }
 
 + (void)resetDDIWithCompletion:(void (^)(BOOL, NSString *))completion {
