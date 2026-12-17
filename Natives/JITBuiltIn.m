@@ -1,6 +1,8 @@
 #import <dlfcn.h>
 #import <Security/Security.h>
+#import <UIKit/UIKit.h>
 #import <arpa/inet.h>
+#import <ifaddrs.h>
 #import <dns_sd.h>
 #import <net/if.h>
 #import "JITBuiltIn.h"
@@ -40,6 +42,50 @@ static NSMutableArray *sRunning;
 }
 - (void)finish;
 @end
+
+#pragma mark LocalDevVPN
+
+// The helper reaches the device at 10.7.0.1, which only exists while LocalDevVPN is connected.
+static BOOL isDeviceVPNUp(void) {
+    struct ifaddrs *list = NULL;
+    if (getifaddrs(&list) != 0) return NO;
+    BOOL up = NO;
+    for (struct ifaddrs *i = list; i && !up; i = i->ifa_next) {
+        if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || strncmp(i->ifa_name, "utun", 4)) continue;
+        const uint8_t *ip = (const uint8_t *)&((struct sockaddr_in *)i->ifa_addr)->sin_addr;
+        up = ip[0] == 10 && ip[1] == 7 && ip[2] == 0;
+    }
+    freeifaddrs(list);
+    return up;
+}
+
+static void waitForVPN(int tries, void (^then)(void)) {
+    if (tries <= 0 || isDeviceVPNUp()) { then(); return; }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+        waitForVPN(tries - 1, then);
+    });
+}
+
+// When the VPN is off, has LocalDevVPN connect and come back to us (amethyst://), then continues.
+// Without LocalDevVPN installed, continues at once and the helper reports the failure.
+static void withDeviceVPN(void (^then)(void)) {
+    if (isDeviceVPNUp()) { then(); return; }
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    __block id token = [center addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
+                                            queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+        if (!token) return;
+        [center removeObserver:token];
+        token = nil;
+        waitForVPN(12, then);
+    }];
+    NSURL *url = [NSURL URLWithString:@"localdevvpn://enable?scheme=amethyst"];
+    [UIApplication.sharedApplication openURL:url options:@{} completionHandler:^(BOOL opened) {
+        if (opened || !token) return;
+        [center removeObserver:token];
+        token = nil;
+        then();
+    }];
+}
 
 static BOOL isLocalInterface(uint32_t index) {
     return index == kDNSServiceInterfaceIndexLocalOnly || index == if_nametoindex("lo0");
@@ -220,12 +266,14 @@ static void foundCallback(DNSServiceRef ref, DNSServiceFlags flags, uint32_t ind
 + (void)sendOnDiscoveredPort:(NSDictionary *)request
                      started:(void (^)(void))started
                   completion:(void (^)(BOOL, NSString *))completion {
-    [AMEPortFinder findPort:^(uint16_t port) {
-        NSLog(@"[JITBuiltIn] RemotePairing port: %d (0 = not found, StikJIT default)", port);
-        NSMutableDictionary *full = [request mutableCopy];
-        if (port) full[@"rsdPort"] = @(port);
-        [self sendRequest:full started:started completion:completion];
-    }];
+    withDeviceVPN(^{
+        [AMEPortFinder findPort:^(uint16_t port) {
+            NSLog(@"[JITBuiltIn] RemotePairing port: %d (0 = not found, StikJIT default)", port);
+            NSMutableDictionary *full = [request mutableCopy];
+            if (port) full[@"rsdPort"] = @(port);
+            [self sendRequest:full started:started completion:completion];
+        }];
+    });
 }
 
 + (void)enableJITWithScript:(NSString *)script forceScript:(BOOL)forceScript

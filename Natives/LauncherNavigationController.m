@@ -53,7 +53,9 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     BOOL hasLiquidGlass = _UISolariumEnabled && _UISolariumEnabled();
     
     if(hasLiquidGlass) {
-        self.versionTextField = [[PickTextField alloc] initWithFrame:CGRectMake(0, 0, MIN(self.view.frame.size.width,self.view.frame.size.height)*0.8 - 100, 36)];
+        // Picker and Play button share one toolbar view (see below), leave 80pt for the button.
+        CGFloat barWidth = MIN(MIN(self.view.frame.size.width, self.view.frame.size.height) - 80, 420);
+        self.versionTextField = [[PickTextField alloc] initWithFrame:CGRectMake(0, 0, barWidth - 80, 36)];
         self.progressViewMain = [[UIProgressView alloc] initWithFrame:CGRectMake(20, -5, self.versionTextField.frame.size.width-40, 0)];
     } else {
         self.versionTextField = [[PickTextField alloc] initWithFrame:CGRectMake(4, 4, self.toolbar.frame.size.width * 0.8 - 8, self.toolbar.frame.size.height - 8)];
@@ -80,22 +82,24 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
     UIView *textFieldContainer = nil;
     if(hasLiquidGlass) {
-        textFieldContainer = [[UIView alloc] initWithFrame:self.versionTextField.frame];
+        CGFloat pickerWidth = self.versionTextField.frame.size.width;
+        textFieldContainer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, pickerWidth + 80, 36)];
         [textFieldContainer addSubview:self.progressViewMain];
-        self.buttonInstallItem = [[UIBarButtonItem alloc] initWithTitle:localize(@"Play", nil)
-                                                                  style:UIBarButtonItemStylePlain
-                                                                 target:self
-                                                                 action:@selector(performInstallOrShowDetails:)];
-        self.buttonInstallItem.enabled = NO;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.buttonInstallItem.buttonGlassView.backgroundColor = [UIColor colorWithRed:121/255.0 green:56/255.0 blue:162/255.0 alpha:0.5];
-        });
+        // Not a separate bar button item: built with the iOS 27 SDK, the toolbar dropped it.
+        self.buttonInstall = [UIButton buttonWithType:UIButtonTypeSystem];
+        setButtonPointerInteraction(self.buttonInstall);
+        [self.buttonInstall setTitle:localize(@"Play", nil) forState:UIControlStateNormal];
+        self.buttonInstall.backgroundColor = [UIColor colorWithRed:121/255.0 green:56/255.0 blue:162/255.0 alpha:1.0];
+        self.buttonInstall.layer.cornerRadius = 18;
+        self.buttonInstall.frame = CGRectMake(pickerWidth + 8, 0, 72, 36);
+        self.buttonInstall.tintColor = UIColor.whiteColor;
+        self.buttonInstall.enabled = NO;
+        [self.buttonInstall addTarget:self action:@selector(performInstallOrShowDetails:) forControlEvents:UIControlEventPrimaryActionTriggered];
         [textFieldContainer addSubview:self.versionTextField];
-        UIBarButtonItem *textFieldItem = [[UIBarButtonItem alloc] initWithCustomView:textFieldContainer];
-        self.globalToolbarItems = @[
-            textFieldItem,
-            self.buttonInstallItem,
-        ];
+        [textFieldContainer addSubview:self.buttonInstall];
+        [textFieldContainer.widthAnchor constraintEqualToConstant:pickerWidth + 80].active = YES;
+        [textFieldContainer.heightAnchor constraintEqualToConstant:36].active = YES;
+        self.globalToolbarItems = @[[[UIBarButtonItem alloc] initWithCustomView:textFieldContainer]];
     } else {
         self.buttonInstall = [UIButton buttonWithType:UIButtonTypeSystem];
         setButtonPointerInteraction(self.buttonInstall);
