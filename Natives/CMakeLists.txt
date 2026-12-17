@@ -154,6 +154,12 @@ add_executable(AngelAuraAmethyst
   LauncherPrefManageJREViewController.m
   LauncherProfileEditorViewController.m
   LauncherProfilesViewController.m
+  LauncherWorldsViewController.m
+  LauncherModsViewController.m
+  LauncherScreenshotsViewController.m
+  LauncherServersViewController.m
+  LauncherSkinViewController.m
+  ProfileTools.m
   LauncherSplitViewController.m
   MinecraftOptionUtils.m
   MinecraftResourceDownloadTask.m

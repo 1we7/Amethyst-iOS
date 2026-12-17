@@ -138,7 +138,27 @@ public final class Tools {
             ), varArgMap
         );
         // Tools.dialogOnUiThread(this, "Result args", Arrays.asList(argsFromJson).toString());
-        return argsFromJson;
+        return addServerArgs(argsFromJson, versionName);
+    }
+
+    // Favourite server chosen in the launcher: join it as soon as the game has loaded.
+    private static String[] addServerArgs(String[] args, String versionName) {
+        String server = System.getenv("AME_QUICKPLAY_SERVER");
+        if (server == null || server.isEmpty()) return args;
+        List<String> result = new ArrayList<String>();
+        for (String arg : args) result.add(arg);
+        // Quick Play exists since 1.20; older versions take --server and --port.
+        if (versionName.matches("1\\.(1?[0-9])(\\D.*)?")) {
+            String[] parts = server.split(":", 2);
+            result.add("--server");
+            result.add(parts[0]);
+            result.add("--port");
+            result.add(parts.length > 1 ? parts[1] : "25565");
+        } else {
+            result.add("--quickPlayMultiplayer");
+            result.add(server);
+        }
+        return result.toArray(new String[0]);
     }
 
     public static String fromStringArray(String[] strArr) {

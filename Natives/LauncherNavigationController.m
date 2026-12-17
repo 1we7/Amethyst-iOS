@@ -352,6 +352,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         if (usesBarButtonItem) {
             sender = ((UIBarButtonItem *)sender).buttonGlassView;
         }
+        unsetenv("AME_QUICKPLAY_SERVER"); // plain Play: no automatic server
         [self launchMinecraft:sender];
     }
 }

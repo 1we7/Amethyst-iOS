@@ -19,6 +19,7 @@
 #import "MinecraftOptionUtils.h"
 #import "MinecraftResourceUtils.h"
 #import "PLProfiles.h"
+#import "ProfileTools.h"
 #import "SurfaceViewController.h"
 #import "TrackedTextField.h"
 #import "UIKit+hook.h"
@@ -503,6 +504,8 @@ static GameSurfaceView* pojavWindow;
 }
 
 - (void)launchMinecraft {
+    PlayTimeStart();
+    [FPSOverlay watchHeatInView:self.view];
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         int minVersion = [self.metadata[@"javaVersion"][@"majorVersion"] intValue];
         if (minVersion == 0) {

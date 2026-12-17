@@ -175,6 +175,8 @@
 		<integer>2</integer>
 		<integer>3</integer>
 	</array>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save your Minecraft screenshots to Photos.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

@@ -1,6 +1,8 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import <os/lock.h>
+#import <os/proc.h>
+#include <mach/mach.h>
 #include <mach/mach_time.h>
 #import "FPSOverlay.h"
 
@@ -32,6 +34,26 @@ static int cmpDouble(const void *a, const void *b) {
     return x < y ? -1 : x > y;
 }
 
+// Memory used by the app (what iOS counts against its limit), what is left, and the heat level.
+static NSString *deviceStats(void) {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    NSString *ram = @"RAM --";
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) == KERN_SUCCESS) {
+        ram = [NSString stringWithFormat:@"RAM %llu MB", (unsigned long long)info.phys_footprint >> 20];
+    }
+    size_t left = os_proc_available_memory();
+    if (left) ram = [ram stringByAppendingFormat:@"\nfree %zu MB", left >> 20];
+    NSString *heat;
+    switch (NSProcessInfo.processInfo.thermalState) {
+        case NSProcessInfoThermalStateNominal:  heat = @"normal"; break;
+        case NSProcessInfoThermalStateFair:     heat = @"warm"; break;
+        case NSProcessInfoThermalStateSerious:  heat = @"HOT"; break;
+        default:                                heat = @"CRITICAL"; break;
+    }
+    return [NSString stringWithFormat:@"%@\nheat %@", ram, heat];
+}
+
 @implementation FPSOverlay
 
 static UILabel *sLabel;
@@ -44,6 +66,37 @@ static NSTimer *sTimer;
     if (!m) return;
     orig_nextDrawable = (id (*)(id, SEL))method_getImplementation(m);
     method_setImplementation(m, (IMP)fps_nextDrawable);
+}
+
++ (void)watchHeatInView:(UIView *)parent {
+    static id observer;
+    if (observer) return;
+    __weak UIView *view = parent;
+    __block NSProcessInfoThermalState last = NSProcessInfoThermalStateNominal;
+    void (^check)(NSNotification *) = ^(NSNotification *note) {
+        NSProcessInfoThermalState state = NSProcessInfo.processInfo.thermalState;
+        BOOL gotHotter = state >= NSProcessInfoThermalStateSerious && state > last;
+        last = state;
+        if (!gotHotter || !view) return;
+        UILabel *label = [UILabel new];
+        label.text = state == NSProcessInfoThermalStateCritical ? @"  iPhone very hot  " : @"  iPhone is getting hot  ";
+        label.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+        label.textColor = UIColor.whiteColor;
+        label.backgroundColor = [UIColor colorWithRed:0.8 green:0.35 blue:0 alpha:0.85];
+        label.layer.cornerRadius = 8;
+        label.clipsToBounds = YES;
+        label.userInteractionEnabled = NO;
+        [label sizeToFit];
+        label.bounds = CGRectMake(0, 0, label.bounds.size.width, 22);
+        label.center = CGPointMake(CGRectGetMidX(view.bounds), MAX(view.safeAreaInsets.top, 8) + 11);
+        [view addSubview:label];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            [label removeFromSuperview];
+        });
+    };
+    observer = [NSNotificationCenter.defaultCenter addObserverForName:NSProcessInfoThermalStateDidChangeNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:check];
+    check(nil);
 }
 
 + (void)startInView:(UIView *)parent {
@@ -100,6 +153,7 @@ static NSTimer *sTimer;
         text = [NSString stringWithFormat:@"FPS %d\navg %.0f\n1%% low %.0f\n0.1%% low %.0f\n%.1f ms",
                 fpsCount, avgFps, p99 > 0 ? 1.0 / p99 : 0, p999 > 0 ? 1.0 / p999 : 0, dn ? deltas[dn / 2] * 1000.0 : 0];
     }
+    text = [NSString stringWithFormat:@"%@\n%@", text, deviceStats()];
     sLabel.text = text;
     CGSize size = [sLabel sizeThatFits:CGSizeMake(200, CGFLOAT_MAX)];
     UIEdgeInsets safe = parent.safeAreaInsets;

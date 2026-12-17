@@ -179,7 +179,7 @@ static UIImage *mrPlaceholderIcon(void) {
 @end
 
 /// Works out the Minecraft version and the loader behind a profile's "lastVersionId".
-static void mrResolveVersion(NSString *vid, NSString **mc, NSString **loader) {
+void ModrinthResolveVersion(NSString *vid, NSString **mc, NSString **loader) {
     *mc = nil; *loader = nil;
     if (![vid isKindOfClass:NSString.class] || !vid.length) return;
     NSString *low = vid.lowercaseString;
@@ -218,7 +218,7 @@ static NSArray<MRInstance *> *mrInstances(void) {
         i.gameDir = [base stringByAppendingPathComponent:gd].stringByStandardizingPath;
         i.versionId = p[@"lastVersionId"];
         NSString *mc, *loader;
-        mrResolveVersion(i.versionId, &mc, &loader);
+        ModrinthResolveVersion(i.versionId, &mc, &loader);
         i.mcVersion = mc; i.loader = loader;
         i.iconDataURL = p[@"icon"];
         i.isSelected = [key isEqualToString:selected];
@@ -1199,7 +1199,7 @@ static NSSet<NSString *> *mrInstalledHashes(NSString *gameDir, NSString *type) {
 
     // Defaults from the selected profile (e.g. "fabric-loader-0.17.2-26.1" / "1.21.4")
     NSString *mc, *loader;
-    mrResolveVersion([PLProfiles resolveKeyForCurrentProfile:@"lastVersionId"], &mc, &loader);
+    ModrinthResolveVersion([PLProfiles resolveKeyForCurrentProfile:@"lastVersionId"], &mc, &loader);
     self.mcVersion = mc;
     self.loader = loader ?: @"fabric";
 

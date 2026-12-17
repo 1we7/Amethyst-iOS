@@ -5,6 +5,12 @@
 #import "LauncherPrefManageJREViewController.h"
 #import "LauncherProfileEditorViewController.h"
 #import "LauncherProfilesViewController.h"
+#import "LauncherWorldsViewController.h"
+#import "LauncherModsViewController.h"
+#import "LauncherScreenshotsViewController.h"
+#import "LauncherServersViewController.h"
+#import "LauncherSkinViewController.h"
+#import "ProfileTools.h"
 //#import "NSFileManager+NRFileManager.h"
 #import "PLProfiles.h"
 #pragma clang diagnostic push
@@ -146,7 +152,7 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     switch (section) {
-        case 0: return 2;
+        case 0: return 7;
         case 1: return [PLProfiles.current.profiles count];
     }
     return 0;
@@ -154,7 +160,23 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
 
 - (void)setupInstanceCell:(UITableViewCell *) cell atRow:(NSInteger)row {
     cell.userInteractionEnabled = !getenv("DEMO_LOCK");
-    if (row == 0) {
+    if (row >= 3) {
+        NSArray *rows = @[
+            @[@"puzzlepiece.extension", @"My mods", @"Disable, delete, update"],
+            @[@"photo.on.rectangle", @"Screenshots", @"Share or save to Photos"],
+            @[@"server.rack", @"Favorite servers", @"Join in one tap"],
+            @[@"person.crop.square", @"Skin", @"View and change"]
+        ];
+        cell.imageView.image = [UIImage systemImageNamed:rows[row - 3][0]];
+        cell.textLabel.text = rows[row - 3][1];
+        cell.detailTextLabel.text = rows[row - 3][2];
+        cell.accessoryView = nil;
+    } else if (row == 2) {
+        cell.imageView.image = [UIImage systemImageNamed:@"globe"];
+        cell.textLabel.text = @"Worlds";
+        cell.detailTextLabel.text = @"Export or import as .zip";
+        cell.accessoryView = nil;
+    } else if (row == 0) {
         cell.imageView.image = [UIImage systemImageNamed:@"folder"];
         cell.textLabel.text = localize(@"preference.title.game_directory", nil);
         cell.detailTextLabel.text = getenv("DEMO_LOCK") ? @".demo" : getPrefObject(@"general.game_directory");
@@ -179,7 +201,8 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
     NSMutableDictionary *profile = PLProfiles.current.profiles.allValues[row];
 
     cell.textLabel.text = profile[@"name"];
-    cell.detailTextLabel.text = profile[@"lastVersionId"];
+    NSString *played = PlayTimeText(PLProfiles.current.profiles.allKeys[row]);
+    cell.detailTextLabel.text = played ? [NSString stringWithFormat:@"%@ • played %@", profile[@"lastVersionId"], played] : profile[@"lastVersionId"];
     cell.imageView.layer.magnificationFilter = kCAFilterNearest;
 
     UIImage *fallbackImage = [[UIImage imageNamed:@"DefaultProfile"] _imageWithSize:CGSizeMake(40, 40)];
@@ -221,6 +244,16 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
     if (indexPath.section == kInstances) {
         if (indexPath.row == 0) {
             [self.navigationController pushViewController:[LauncherPrefGameDirViewController new] animated:YES];
+        } else if (indexPath.row == 2) {
+            [self.navigationController pushViewController:[LauncherWorldsViewController new] animated:YES];
+        } else if (indexPath.row == 3) {
+            [self.navigationController pushViewController:[LauncherModsViewController new] animated:YES];
+        } else if (indexPath.row == 4) {
+            [self.navigationController pushViewController:[LauncherScreenshotsViewController new] animated:YES];
+        } else if (indexPath.row == 5) {
+            [self.navigationController pushViewController:[LauncherServersViewController new] animated:YES];
+        } else if (indexPath.row == 6) {
+            [self.navigationController pushViewController:[LauncherSkinViewController new] animated:YES];
         }
         return;
     }
@@ -256,6 +289,22 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
     [confirmAlert addAction:cancel];
     [confirmAlert addAction:ok];
     [self presentViewController:confirmAlert animated:YES completion:nil];
+}
+
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView leadingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath
+{
+    if (indexPath.section != kProfiles) return nil;
+    NSString *name = PLProfiles.current.profiles.allKeys[indexPath.row];
+    UIContextualAction *duplicate = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:@"Duplicate"
+        handler:^(UIContextualAction *action, UIView *view, void (^finished)(BOOL)) {
+            finished(YES);
+            ProfileDuplicate(name, self, ^{
+                [self.tableView reloadData];
+                [self.navigationController performSelector:@selector(reloadProfileList)];
+            });
+        }];
+    duplicate.backgroundColor = UIColor.systemBlueColor;
+    return [UISwipeActionsConfiguration configurationWithActions:@[duplicate]];
 }
 
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath
