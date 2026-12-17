@@ -32,7 +32,12 @@ static NSMutableArray *sRunning;
         return @"Built-in JIT is unavailable inside LiveContainer. Use StikDebug instead.";
     }
     if (![self helperIdentifier]) {
-        return @"The JIT helper is missing from this installation. Reinstall the app and keep its app extensions if your sideloader asks, or use StikDebug.";
+        // Say what is really on disk, to tell a broken build from an installer that moved or dropped it.
+        NSString *bundle = NSBundle.mainBundle.bundlePath;
+        NSArray *plugins = [NSFileManager.defaultManager contentsOfDirectoryAtPath:[bundle stringByAppendingPathComponent:@"PlugIns"] error:nil];
+        NSArray *extensions = [NSFileManager.defaultManager contentsOfDirectoryAtPath:[bundle stringByAppendingPathComponent:@"Extensions"] error:nil];
+        return [NSString stringWithFormat:@"The JIT helper is missing from this installation.\nPlugIns: %@\nExtensions: %@",
+                [plugins componentsJoinedByString:@", "] ?: @"(no folder)", [extensions componentsJoinedByString:@", "] ?: @"(no folder)"];
     }
     if (!getEntitlementValue(@"get-task-allow")) {
         return @"This installation does not have get-task-allow. Reinstall with a signing method that keeps it (SideStore/AltStore with a developer account), or use StikDebug.";

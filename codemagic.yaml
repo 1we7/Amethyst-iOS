@@ -33,5 +33,12 @@ workflows:
         script: |
           export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
           make -j"$(sysctl -n hw.ncpu)" dsym package PLATFORM=2 SLIMMED=1 BOOTJDK="$JAVA_HOME/bin"
+      - name: Check the JIT helper is inside the IPA
+        script: |
+          for ipa in artifacts/*.ipa; do
+            echo "== $ipa"
+            unzip -l "$ipa" | grep -E "PlugIns/|StikJIT.framework/StikJIT" || true
+            unzip -l "$ipa" | grep -q "PlugIns/AmethystJITHelper.appex/AmethystJITHelper" || { echo "JIT helper MISSING"; exit 1; }
+          done
     artifacts:
       - artifacts/*.ipa
