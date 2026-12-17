@@ -39,6 +39,7 @@ workflows:
             echo "== $ipa"
             unzip -l "$ipa" | grep -E "PlugIns/|StikJIT.framework/StikJIT" || true
             unzip -l "$ipa" | grep -q "PlugIns/AmethystJITHelper.appex/AmethystJITHelper" || { echo "JIT helper MISSING"; exit 1; }
+            unzip -l "$ipa" | grep -q "Frameworks/StikJIT.framework/Info.plist" || { echo "StikJIT Info.plist MISSING"; exit 1; }
           done
     artifacts:
       - artifacts/*.ipa
