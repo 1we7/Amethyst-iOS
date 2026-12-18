@@ -96,7 +96,8 @@ static UIImage *frontView(UIImage *skin, BOOL slim) {
             if (!success) {
                 self.status.text = [status isKindOfClass:NSError.class] ? [status localizedDescription] : @"Sign-in failed.";
             } else if (!status) {
-                NSString *token = [BaseAuthenticator tokenDataOfProfile:account.authData[@"xuid"]][@"accessToken"];
+                NSString *xuid = account.authData[@"xuid"];
+                NSString *token = [xuid isKindOfClass:NSString.class] ? [MicrosoftAuthenticator tokenDataOfProfile:xuid][@"accessToken"] : nil;
                 if (token) block(token);
                 else self.status.text = @"No account token. Sign in again.";
             }
