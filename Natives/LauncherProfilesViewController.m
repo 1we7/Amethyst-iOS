@@ -10,6 +10,7 @@
 #import "LauncherScreenshotsViewController.h"
 #import "LauncherServersViewController.h"
 #import "LauncherSkinViewController.h"
+#import "LauncherStorageViewController.h"
 #import "ProfileTools.h"
 //#import "NSFileManager+NRFileManager.h"
 #import "PLProfiles.h"
@@ -152,7 +153,7 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     switch (section) {
-        case 0: return 7;
+        case 0: return 9;
         case 1: return [PLProfiles.current.profiles count];
     }
     return 0;
@@ -165,7 +166,9 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
             @[@"puzzlepiece.extension", @"My mods", @"Disable, delete, update"],
             @[@"photo.on.rectangle", @"Screenshots", @"Share or save to Photos"],
             @[@"server.rack", @"Favorite servers", @"Join in one tap"],
-            @[@"person.crop.square", @"Skin", @"View and change"]
+            @[@"person.crop.square", @"Skin", @"3D preview, history"],
+            @[@"square.and.arrow.down", @"Import files", @"Mods, resource packs, shaders"],
+            @[@"internaldrive", @"Storage", @"See what takes space"]
         ];
         cell.imageView.image = [UIImage systemImageNamed:rows[row - 3][0]];
         cell.textLabel.text = rows[row - 3][1];
@@ -254,6 +257,10 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
             [self.navigationController pushViewController:[LauncherServersViewController new] animated:YES];
         } else if (indexPath.row == 6) {
             [self.navigationController pushViewController:[LauncherSkinViewController new] animated:YES];
+        } else if (indexPath.row == 7) {
+            ProfileImportFiles(self);
+        } else if (indexPath.row == 8) {
+            [self.navigationController pushViewController:[LauncherStorageViewController new] animated:YES];
         }
         return;
     }

@@ -159,6 +159,7 @@ add_executable(AngelAuraAmethyst
   LauncherScreenshotsViewController.m
   LauncherServersViewController.m
   LauncherSkinViewController.m
+  LauncherStorageViewController.m
   ProfileTools.m
   LauncherSplitViewController.m
   MinecraftOptionUtils.m
@@ -209,6 +210,7 @@ target_link_libraries(AngelAuraAmethyst
   "-framework GameController"
   "-framework IOKit"
   "-framework QuartzCore"
+  "-framework SceneKit"
   "-framework UIKit"
   "-framework UniformTypeIdentifiers"
   "-framework UnzipKit"

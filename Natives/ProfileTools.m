@@ -1,3 +1,4 @@
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "LauncherPreferences.h"
 #import "PLProfiles.h"
 #import "ProfileTools.h"
@@ -82,4 +83,66 @@ void ProfileDuplicate(NSString *name, UIViewController *from, void (^done)(void)
             });
         });
     }];
+}
+
+#pragma mark Import from Files
+
+@interface FileImporter : NSObject <UIDocumentPickerDelegate>
+@property(nonatomic, weak) UIViewController *from;
+@end
+
+static FileImporter *sImporter;
+
+@implementation FileImporter
+
+- (void)copyURLs:(NSArray<NSURL *> *)urls zipFolder:(NSString *)zipFolder {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *gameDir = ProfileCurrentGameDir();
+    int done = 0;
+    NSMutableArray *failed = [NSMutableArray new];
+    for (NSURL *url in urls) {
+        NSString *folder = [url.pathExtension.lowercaseString isEqualToString:@"jar"] ? @"mods" : zipFolder;
+        NSString *dir = [gameDir stringByAppendingPathComponent:folder];
+        [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+        NSString *dest = [dir stringByAppendingPathComponent:url.lastPathComponent];
+        [fm removeItemAtPath:dest error:nil];
+        NSError *error;
+        if ([fm copyItemAtURL:url toURL:[NSURL fileURLWithPath:dest] error:&error]) done++;
+        else [failed addObject:url.lastPathComponent];
+        [fm removeItemAtURL:url error:nil]; // the picker made a temporary copy
+    }
+    NSString *message = [NSString stringWithFormat:@"%d file(s) added to “%@”.", done, PLProfiles.current.selectedProfileName];
+    if (failed.count) message = [message stringByAppendingFormat:@"\n\nFailed:\n%@", [failed componentsJoinedByString:@"\n"]];
+    showDialog(@"Import", message);
+    sImporter = nil;
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    BOOL hasZip = NO;
+    for (NSURL *url in urls) if (![url.pathExtension.lowercaseString isEqualToString:@"jar"]) hasZip = YES;
+    if (!hasZip) { [self copyURLs:urls zipFolder:@"mods"]; return; }
+    // A .zip is either a resource pack or a shader pack.
+    UIAlertController *ask = [UIAlertController alertControllerWithTitle:@"What are the .zip files?" message:@".jar files always go to mods."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [ask addAction:[UIAlertAction actionWithTitle:@"Resource packs" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self copyURLs:urls zipFolder:@"resourcepacks"]; }]];
+    [ask addAction:[UIAlertAction actionWithTitle:@"Shader packs" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self copyURLs:urls zipFolder:@"shaderpacks"]; }]];
+    [ask addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) { sImporter = nil; }]];
+    [self.from presentViewController:ask animated:YES completion:nil];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    sImporter = nil;
+}
+
+@end
+
+void ProfileImportFiles(UIViewController *from) {
+    sImporter = [FileImporter new];
+    sImporter.from = from;
+    UTType *jar = [UTType typeWithFilenameExtension:@"jar"] ?: UTTypeArchive;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+        initForOpeningContentTypes:@[jar, UTTypeZIP] asCopy:YES];
+    picker.allowsMultipleSelection = YES;
+    picker.delegate = sImporter;
+    [from presentViewController:picker animated:YES completion:nil];
 }
