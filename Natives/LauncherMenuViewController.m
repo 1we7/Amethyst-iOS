@@ -234,7 +234,13 @@
         cell.imageView.image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
     } else if (iconName.length) {
         UIImage *asset = [UIImage imageNamed:iconName];
-        if (asset) {
+        if (asset && [iconName isEqualToString:@"MenuModrinth"]) {
+            // Smooth logo (not pixel art): drawn at screen resolution, filling the same canvas as the other icons.
+            cell.imageView.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(canvas, canvas)]
+                imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+                    [asset drawInRect:CGRectMake(0, 0, canvas, canvas)];
+                }];
+        } else if (asset) {
             cell.imageView.layer.magnificationFilter = kCAFilterNearest;
             cell.imageView.layer.minificationFilter = kCAFilterNearest;
             cell.imageView.image = [asset _imageWithSize:CGSizeMake(canvas, canvas)];

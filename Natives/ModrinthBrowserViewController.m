@@ -1186,7 +1186,7 @@ static NSSet<NSString *> *mrInstalledHashes(NSString *gameDir, NSString *type) {
 }
 
 - (NSString *)title { return @"Mods"; }
-- (NSString *)imageName { return @"puzzlepiece.extension"; }
+- (NSString *)imageName { return @"MenuModrinth"; }
 
 - (NSString *)currentType {
     return @[@"mod", @"modpack", @"resourcepack", @"shader"][self.typeControl.selectedSegmentIndex];

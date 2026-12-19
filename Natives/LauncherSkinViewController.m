@@ -110,7 +110,8 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
 
 @interface LauncherSkinViewController () <UIDocumentPickerDelegate, UICollectionViewDataSource, UICollectionViewDelegate>
 @property(nonatomic) SCNView *sceneView;
-@property(nonatomic) SCNNode *player;
+@property(nonatomic) SCNNode *player, *cameraNode;
+@property(nonatomic) CGFloat yaw;
 @property(nonatomic) UILabel *status;
 @property(nonatomic) UISegmentedControl *variantControl;
 @property(nonatomic) UIButton *chooseButton, *applyButton, *defaultButton;
@@ -145,23 +146,26 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.thumbs = [NSCache new];
 
-    // 3D view: drag to turn, pinch to zoom.
+    // 3D view without any frame: the character stands on the page itself. One finger turns it, nothing else moves.
+    self.yaw = 0.6;
     self.sceneView = [SCNView new];
     self.sceneView.translatesAutoresizingMaskIntoConstraints = NO;
-    self.sceneView.backgroundColor = UIColor.secondarySystemBackgroundColor;
-    self.sceneView.layer.cornerRadius = 16;
-    self.sceneView.clipsToBounds = YES;
+    self.sceneView.backgroundColor = UIColor.clearColor;
+    self.sceneView.opaque = NO;
     self.sceneView.antialiasingMode = SCNAntialiasingModeMultisampling4X;
     self.sceneView.scene = [SCNScene scene];
-    self.sceneView.allowsCameraControl = YES;
+    self.sceneView.allowsCameraControl = NO;
     SCNNode *camera = [SCNNode node];
     camera.camera = [SCNCamera camera];
     camera.camera.fieldOfView = 30;
-    camera.position = SCNVector3Make(0, 16, 80);
+    camera.camera.projectionDirection = SCNCameraProjectionDirectionVertical;
+    camera.camera.zNear = 1;
+    camera.camera.zFar = 2000;
+    camera.position = SCNVector3Make(0, 16, 120);   // distance is fitted to the view in viewDidLayoutSubviews
     [self.sceneView.scene.rootNode addChildNode:camera];
     self.sceneView.pointOfView = camera;
-    self.sceneView.defaultCameraController.interactionMode = SCNInteractionModeOrbitTurntable;
-    self.sceneView.defaultCameraController.target = SCNVector3Make(0, 16, 0);
+    self.cameraNode = camera;
+    [self.sceneView addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(panned:)]];
     [self.view addSubview:self.sceneView];
 
     self.status = [UILabel new];
@@ -185,7 +189,7 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
     [self.view addSubview:column];
 
     UILabel *historyTitle = [UILabel new];
-    historyTitle.text = @"Your skins — tap one to preview it, then apply";
+    historyTitle.text = @"Skins of your Minecraft account — tap one to preview it, then apply";
     historyTitle.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     historyTitle.textColor = UIColor.secondaryLabelColor;
     historyTitle.translatesAutoresizingMaskIntoConstraints = NO;
@@ -226,6 +230,23 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
 
 #pragma mark Display
 
+// Keeps the whole character inside the view, whatever its shape (a narrow view would otherwise crop it).
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGSize size = self.sceneView.bounds.size;
+    if (size.width < 1 || size.height < 1) return;
+    CGFloat halfHeight = MAX(19.5, 10.5 / (size.width / size.height));  // character: 32 tall, about 17 wide when turned
+    CGFloat distance = halfHeight / tan(15 * M_PI / 180) + 6;            // 30 degrees of vertical view
+    self.cameraNode.position = SCNVector3Make(0, 16, distance);
+}
+
+- (void)panned:(UIPanGestureRecognizer *)gesture {
+    CGPoint move = [gesture translationInView:gesture.view];
+    [gesture setTranslation:CGPointZero inView:gesture.view];
+    self.yaw += move.x * 0.012;
+    self.player.eulerAngles = SCNVector3Make(0, self.yaw, 0);
+}
+
 - (void)showSkin:(UIImage *)skin slim:(BOOL)slim {
     [self.player removeFromParentNode];
     self.player = nil;
@@ -249,7 +270,7 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
     add(4 + arm / 2, 18, 32, 48, 48, 48, arm, 12, 4, 0);    // left arm + sleeve
     add(-2, 6, 0, 16, 0, 32, 4, 12, 4, 0);                  // right leg + pants
     add(2, 6, 16, 48, 0, 48, 4, 12, 4, 0);                  // left leg + pants
-    root.eulerAngles = SCNVector3Make(0, 0.6, 0);
+    root.eulerAngles = SCNVector3Make(0, self.yaw, 0);
     [self.sceneView.scene.rootNode addChildNode:root];
     self.player = root;
 }
@@ -333,24 +354,30 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
     [self withToken:^(NSString *token) {
         [self send:[NSMutableURLRequest requestWithURL:[NSURL URLWithString:kProfileURL]] token:token done:^(NSDictionary *profile) {
             self.playerName = profile[@"name"];
-            NSDictionary *active = nil;
-            for (NSDictionary *skin in profile[@"skins"]) if ([skin[@"state"] isEqualToString:@"ACTIVE"]) active = skin;
-            if (!active) {
-                self.activeSkin = nil;
-                [self refresh];
-                return;
+            // Every skin the account reports goes to the history (the active one last, so it comes first).
+            NSMutableArray *skins = [NSMutableArray new];
+            for (NSDictionary *skin in profile[@"skins"]) {
+                if ([skin[@"state"] isEqualToString:@"ACTIVE"]) [skins addObject:skin];
+                else [skins insertObject:skin atIndex:0];
             }
-            NSString *variant = [active[@"variant"] isEqualToString:@"SLIM"] ? @"slim" : @"classic";
-            NSString *address = [active[@"url"] stringByReplacingOccurrencesOfString:@"http://" withString:@"https://"];
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                NSData *data = [NSData dataWithContentsOfURL:[NSURL URLWithString:address]];
-                UIImage *image = data ? [UIImage imageWithData:data] : nil;
-                NSString *hash = address.lastPathComponent;
-                if (image && normalizedSkin(image)) [self remember:data hash:hash variant:variant];
+                UIImage *activeImage = nil;
+                NSString *activeVariant = nil, *activeHash = nil;
+                for (NSDictionary *skin in skins) {
+                    NSString *variant = [skin[@"variant"] isEqualToString:@"SLIM"] ? @"slim" : @"classic";
+                    NSString *address = [skin[@"url"] stringByReplacingOccurrencesOfString:@"http://" withString:@"https://"];
+                    NSData *data = address ? [NSData dataWithContentsOfURL:[NSURL URLWithString:address]] : nil;
+                    UIImage *image = data ? [UIImage imageWithData:data] : nil;
+                    if (!normalizedSkin(image)) continue;
+                    [self remember:data hash:address.lastPathComponent variant:variant];
+                    if ([skin[@"state"] isEqualToString:@"ACTIVE"]) {
+                        activeImage = image; activeVariant = variant; activeHash = address.lastPathComponent;
+                    }
+                }
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    self.activeSkin = image;
-                    self.activeVariant = variant;
-                    self.activeHash = hash;
+                    self.activeSkin = activeImage;
+                    self.activeVariant = activeVariant;
+                    self.activeHash = activeHash;
                     [self reloadHistory];
                     [self refresh];
                 });
