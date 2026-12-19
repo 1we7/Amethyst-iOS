@@ -160,6 +160,8 @@ add_executable(AngelAuraAmethyst
   LauncherServersViewController.m
   LauncherSkinViewController.m
   LauncherStorageViewController.m
+  LauncherStatsViewController.m
+  Extras.m
   ProfileTools.m
   LauncherSplitViewController.m
   MinecraftOptionUtils.m

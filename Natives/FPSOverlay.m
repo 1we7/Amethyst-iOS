@@ -99,6 +99,17 @@ static NSTimer *sTimer;
     check(nil);
 }
 
++ (double)recentFPS {
+    double now = nowSeconds();
+    int count = 0;
+    os_unfair_lock_lock(&sLock);
+    unsigned long total = sCount;
+    unsigned long avail = total < kRing ? total : kRing;
+    for (unsigned long i = 0; i < avail; i++) if (now - sTimes[(total - avail + i) % kRing] <= 5.0) count++;
+    os_unfair_lock_unlock(&sLock);
+    return count >= 5 ? count / 5.0 : 0;
+}
+
 + (void)startInView:(UIView *)parent {
     [self install];
     [self stop];

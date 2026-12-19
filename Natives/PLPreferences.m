@@ -84,6 +84,12 @@
         [defaults[@"general"] addEntriesFromDictionary:general];
 
         defaults[@"java"][@"manage_runtime"] = @""; // stub
+        defaults[@"extras"] = @{
+            @"theme_accent": @"default",   // "default" keeps the stock look
+            @"theme_mode": @"system",
+            @"stats_enabled": @YES,
+            @"modrinth_links": @NO
+        }.mutableCopy;
         defaults[@"debug"] = @{
             @"debug_always_attached_jit": @NO,
             @"debug_skip_wait_jit": @NO,

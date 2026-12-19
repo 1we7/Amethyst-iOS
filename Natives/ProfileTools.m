@@ -1,4 +1,5 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import "FPSOverlay.h"
 #import "LauncherPreferences.h"
 #import "PLProfiles.h"
 #import "ProfileTools.h"
@@ -17,17 +18,55 @@ static NSString *playKey(NSString *profileName) {
     return [NSString stringWithFormat:@"playtime.%@.%@", getPrefObject(@"general.game_directory"), profileName];
 }
 
+NSString *StatsDayKey(NSDate *date) {
+    static NSDateFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSDateFormatter new];
+        formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+        formatter.dateFormat = @"yyyy-MM-dd";
+    });
+    return [formatter stringFromDate:date];
+}
+
+NSDictionary *StatsLoad(void) {
+    return [NSUserDefaults.standardUserDefaults dictionaryForKey:@"stats.v1"] ?: @{};
+}
+
+void StatsReset(void) {
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"stats.v1"];
+}
+
+static void statsTick(NSString *profile, double fps) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSMutableDictionary *all = [StatsLoad() mutableCopy];
+    NSMutableDictionary *entry = [all[profile] mutableCopy] ?: [NSMutableDictionary new];
+    NSMutableDictionary *days = [entry[@"days"] mutableCopy] ?: [NSMutableDictionary new];
+    NSString *day = StatsDayKey(NSDate.date);
+    days[day] = @([days[day] doubleValue] + 15);
+    entry[@"days"] = days;
+    if (fps > 0) {
+        entry[@"fpsSum"] = @([entry[@"fpsSum"] doubleValue] + fps);
+        entry[@"fpsN"] = @([entry[@"fpsN"] integerValue] + 1);
+    }
+    all[profile] = entry;
+    [defaults setObject:all forKey:@"stats.v1"];
+}
+
 void PlayTimeStart(void) {
     static dispatch_source_t timer;
     if (timer) return;
-    NSString *key = playKey(PLProfiles.current.selectedProfileName);
+    [FPSOverlay install]; // frame counter, also used for the average FPS statistic
     // Saved every 15 s: the game ends by killing the process, so there is no "on exit" moment to rely on.
     timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
     dispatch_source_set_timer(timer, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), 15 * NSEC_PER_SEC, NSEC_PER_SEC);
     dispatch_source_set_event_handler(timer, ^{
         if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
+        NSString *profile = PLProfiles.current.selectedProfileName;
         NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+        NSString *key = playKey(profile);
         [d setInteger:[d integerForKey:key] + 15 forKey:key];
+        if (getPrefBool(@"extras.stats_enabled")) statsTick(profile, [FPSOverlay recentFPS]);
     });
     dispatch_resume(timer);
 }

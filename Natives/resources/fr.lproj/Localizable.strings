@@ -192,3 +192,13 @@
 "preference.title.debug_show_layout_overlap" = "Afficher le chevauchement de la mise en page";
 "preference.detail.debug_show_layout_overlap" = "Superposez chaque vue avec une couleur transparente pour révéler des vues qui se chevauchent.";
 "controller_configurator.playstation.title.named_back" = "Sélectionner";
+
+"preference.section.extras" = "Extras";
+"preference.title.theme_accent" = "Couleur d'accent";
+"preference.detail.theme_accent" = "Couleur des boutons et des liens. Par défaut garde l'apparence d'origine.";
+"preference.title.theme_mode" = "Apparence";
+"preference.detail.theme_mode" = "Système suit ton iPhone. Sombre ou Clair force l'un des deux dans le lanceur.";
+"preference.title.stats_enabled" = "Statistiques";
+"preference.detail.stats_enabled" = "Enregistre le temps de jeu et les FPS moyens par profil (Profils > Statistics). Stocké uniquement sur cet iPhone.";
+"preference.title.modrinth_links" = "Ouvrir les liens Modrinth";
+"preference.detail.modrinth_links" = "Quand tu copies un lien Modrinth, l'app propose d'ouvrir ce mod. iOS peut demander l'autorisation de lire le presse-papiers. Les liens amethyst://modrinth/mod/NOM marchent toujours.";

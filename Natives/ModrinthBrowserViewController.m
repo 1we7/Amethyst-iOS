@@ -1358,3 +1358,36 @@ static NSSet<NSString *> *mrInstalledHashes(NSString *gameDir, NSString *type) {
 }
 
 @end
+
+void ModrinthOpenProject(NSString *slug, UIViewController *from) {
+    NSString *encoded = [slug stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSError *err;
+        NSDictionary *found = mrGET([@"/project/" stringByAppendingString:encoded ?: @""], nil, &err);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (![found isKindOfClass:NSDictionary.class]) {
+                showDialog(localize(@"Error", nil), err.localizedDescription ?: @"Project not found on Modrinth.");
+                return;
+            }
+            NSString *type = found[@"project_type"];
+            if (![@[@"mod", @"modpack", @"resourcepack", @"shader"] containsObject:type ?: @""]) {
+                showDialog(found[@"title"] ?: slug, @"This kind of project cannot be installed from the app.");
+                return;
+            }
+            NSMutableDictionary *project = [found mutableCopy];
+            project[@"project_id"] = found[@"id"];
+            project[@"follows"] = found[@"followers"] ?: @0;
+            MRInstance *instance = mrInstances().firstObject;
+            ModrinthProjectViewController *vc = [ModrinthProjectViewController new];
+            vc.project = project;
+            vc.type = type;
+            vc.mcVersion = instance.mcVersion;
+            vc.loader = instance.loader;
+            UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+            __weak UINavigationController *weakNav = nav;
+            vc.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose
+                primaryAction:[UIAction actionWithHandler:^(UIAction *action) { [weakNav dismissViewControllerAnimated:YES completion:nil]; }]];
+            [from presentViewController:nav animated:YES completion:nil];
+        });
+    });
+}

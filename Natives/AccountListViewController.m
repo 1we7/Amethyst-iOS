@@ -122,6 +122,64 @@
     }
 }
 
+// Offline accounts only: change the name without recreating the account.
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView leadingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.row >= self.accountList.count) return nil;
+    NSDictionary *account = self.accountList[indexPath.row];
+    if (account[@"xuid"] || account[@"xboxGamertag"] || [account[@"username"] hasPrefix:@"Demo."]) return nil;
+    UIContextualAction *rename = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:@"Rename"
+        handler:^(UIContextualAction *action, UIView *view, void (^finished)(BOOL)) {
+            finished(YES);
+            [self actionRenameLocalAccountAtRow:indexPath.row];
+        }];
+    rename.backgroundColor = UIColor.systemBlueColor;
+    return [UISwipeActionsConfiguration configurationWithActions:@[rename]];
+}
+
+- (void)actionRenameLocalAccountAtRow:(NSInteger)row {
+    NSString *old = self.accountList[row][@"username"];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Rename offline account" message:@"3 to 16 letters, digits or _." preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = old;
+        field.clearButtonMode = UITextFieldViewModeWhileEditing;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+    }];
+    [alert addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *name = [alert.textFields[0].text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if ([name isEqualToString:old]) return;
+        NSPredicate *valid = [NSPredicate predicateWithFormat:@"SELF MATCHES %@", @"[A-Za-z0-9_]{3,16}"];
+        NSString *dir = [NSString stringWithFormat:@"%s/accounts", getenv("AME_HOME")];
+        NSString *newPath = [dir stringByAppendingFormat:@"/%@.json", name];
+        if (![valid evaluateWithObject:name]) {
+            showDialog(localize(@"Error", nil), localize(@"login.error.username.outOfRange", nil));
+            return;
+        }
+        if ([NSFileManager.defaultManager fileExistsAtPath:newPath]) {
+            showDialog(localize(@"Error", nil), @"An account with this name already exists.");
+            return;
+        }
+        NSMutableDictionary *data = [parseJSONFromFile([dir stringByAppendingFormat:@"/%@.json", old]) mutableCopy];
+        data[@"username"] = name;
+        if (data[@"oldusername"]) data[@"oldusername"] = name;
+        if (data[@"input"]) data[@"input"] = name;
+        if (saveJSONToFile(data, newPath)) {
+            showDialog(localize(@"Error", nil), @"Could not save the account.");
+            return;
+        }
+        [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingFormat:@"/%@.json", old] error:nil];
+        if ([getPrefObject(@"internal.selected_account") isEqualToString:old]) {
+            setPrefObject(@"internal.selected_account", name);
+            [BaseAuthenticator loadSavedName:name];
+            if (self.whenItemSelected) self.whenItemSelected();
+        }
+        self.accountList[row] = data;
+        [self.tableView reloadData];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath
 {
     if (indexPath.row == self.accountList.count) {

@@ -353,3 +353,13 @@
 "preference.detail.builtin_jit_unpair" = "Pairing and import are greyed out while a pairing file exists. Delete it to pair again.";
 "preference.title.builtin_jit_check" = "Check built-in JIT";
 "preference.detail.builtin_jit_check" = "Checks that LocalDevVPN is reachable and prepares the Developer Disk Image. Run it once before launching the game.";
+
+"preference.section.extras" = "Extras";
+"preference.title.theme_accent" = "Accent colour";
+"preference.detail.theme_accent" = "Colour of buttons and links. Default keeps the original look.";
+"preference.title.theme_mode" = "Appearance";
+"preference.detail.theme_mode" = "System follows your iPhone. Dark or Light forces one of them in the launcher.";
+"preference.title.stats_enabled" = "Statistics";
+"preference.detail.stats_enabled" = "Records play time and average FPS per profile (Profiles > Statistics). Stored on this iPhone only.";
+"preference.title.modrinth_links" = "Open Modrinth links";
+"preference.detail.modrinth_links" = "When you copy a Modrinth link, the app offers to open that mod. iOS may ask your permission to read the clipboard. amethyst://modrinth/mod/NAME links always work.";

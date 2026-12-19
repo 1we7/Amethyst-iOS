@@ -11,6 +11,7 @@
 #import "LauncherPreferencesViewController.h"
 #import "LauncherPrefContCfgViewController.h"
 #import "LauncherPrefManageJREViewController.h"
+#import "Extras.h"
 #import "UIKit+hook.h"
 
 #import "config.h"
@@ -114,7 +115,7 @@
     self.hasDetail = YES;
     self.prefDetailVisible = self.navigationController == nil;
     
-    self.prefSections = @[@"general", @"video", @"control", @"java", @"debug"];
+    self.prefSections = @[@"general", @"video", @"control", @"java", @"extras", @"debug"];
 
     self.rendererKeys = getRendererKeys(NO);
     self.rendererList = getRendererNames(NO);
@@ -515,6 +516,39 @@
                     return view.value >= NSProcessInfo.processInfo.physicalMemory / 1048576 * 0.37;
                 },
                 @"warnKey": @"mem_warn"
+            }
+        ], @[
+            // Extras: look of the app, statistics, Modrinth links
+            @{@"icon": @"wand.and.stars"},
+            @{@"key": @"theme_accent",
+              @"hasDetail": @YES,
+              @"icon": @"paintpalette",
+              @"type": self.typePickField,
+              @"pickKeys": @[@"default", @"blue", @"green", @"red", @"orange", @"pink", @"purple", @"teal"],
+              @"pickList": @[@"Default", @"Blue", @"Green", @"Red", @"Orange", @"Pink", @"Purple", @"Teal"],
+              @"action": ^(NSString *key){
+                  ThemeApply();
+              }
+            },
+            @{@"key": @"theme_mode",
+              @"hasDetail": @YES,
+              @"icon": @"circle.lefthalf.filled",
+              @"type": self.typePickField,
+              @"pickKeys": @[@"system", @"dark", @"light"],
+              @"pickList": @[@"System", @"Dark", @"Light"],
+              @"action": ^(NSString *key){
+                  ThemeApply();
+              }
+            },
+            @{@"key": @"stats_enabled",
+              @"hasDetail": @YES,
+              @"icon": @"chart.bar",
+              @"type": self.typeSwitch
+            },
+            @{@"key": @"modrinth_links",
+              @"hasDetail": @YES,
+              @"icon": @"link",
+              @"type": self.typeSwitch
             }
         ], @[
             // Debug settings - only recommended for developer use

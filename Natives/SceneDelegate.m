@@ -1,4 +1,5 @@
 #import "SceneDelegate.h"
+#import "Extras.h"
 #import "ios_uikit_bridge.h"
 #import "utils.h"
 
@@ -18,6 +19,18 @@ extern UIWindow *mainWindow;
     mainWindow = self.window;
     launchInitialViewController(self.window);
     [self.window makeKeyAndVisible];
+    ThemeApply();
+    if (connectionOptions.shortcutItem) ExtrasHandleShortcut(connectionOptions.shortcutItem);
+    for (UIOpenURLContext *context in connectionOptions.URLContexts) ExtrasHandleURL(context.URL);
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+    for (UIOpenURLContext *context in URLContexts) ExtrasHandleURL(context.URL);
+}
+
+- (void)windowScene:(UIWindowScene *)windowScene performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem completionHandler:(void (^)(BOOL))completionHandler {
+    ExtrasHandleShortcut(shortcutItem);
+    completionHandler(YES);
 }
 
 
@@ -30,6 +43,8 @@ extern UIWindow *mainWindow;
 
 
 - (void)sceneDidBecomeActive:(UIScene *)scene {
+    ExtrasCheckClipboard();
+    ExtrasUpdateShortcuts();
     // Called when the scene has moved from an inactive state to an active state.
     // Use this method to restart any tasks that were paused (or not yet started) when the scene was inactive.
 }
@@ -51,6 +66,7 @@ extern UIWindow *mainWindow;
     // Called as the scene transitions from the foreground to the background.
     // Use this method to save data, release shared resources, and store enough scene-specific state information
     // to restore the scene back to its current state.
+    ExtrasUpdateShortcuts();
     CallbackBridge_pauseGameIfNeed();
 }
 
