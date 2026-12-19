@@ -1,4 +1,3 @@
-#import <SafariServices/SafariServices.h>
 #import <SceneKit/SceneKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "LauncherSkinViewController.h"
@@ -182,9 +181,8 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
     self.applyButton = [self buttonWithTitle:@"Apply this skin" action:@selector(actionApply) filled:YES];
     self.defaultButton = [self buttonWithTitle:@"Back to default skin" action:@selector(actionReset) filled:NO];
     self.applyButton.enabled = self.defaultButton.enabled = self.chooseButton.enabled = NO;
-    UIButton *nameMC = [self buttonWithTitle:@"Skin history on NameMC" action:@selector(actionNameMC) filled:NO];
 
-    UIStackView *column = [[UIStackView alloc] initWithArrangedSubviews:@[self.status, self.variantControl, self.chooseButton, self.applyButton, self.defaultButton, nameMC]];
+    UIStackView *column = [[UIStackView alloc] initWithArrangedSubviews:@[self.status, self.variantControl, self.chooseButton, self.applyButton, self.defaultButton]];
     column.axis = UILayoutConstraintAxisVertical;
     column.spacing = 10;
     column.translatesAutoresizingMaskIntoConstraints = NO;
@@ -432,12 +430,19 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
     UICollectionViewCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:@"Skin" forIndexPath:indexPath];
     UIImageView *view = [cell.contentView viewWithTag:100];
     if (!view) {
-        view = [[UIImageView alloc] initWithFrame:CGRectInset(cell.contentView.bounds, 6, 6)];
+        CGRect bounds = cell.contentView.bounds;
+        view = [[UIImageView alloc] initWithFrame:CGRectMake(6, 5, bounds.size.width - 12, bounds.size.height - 27)];
         view.tag = 100;
-        view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         view.contentMode = UIViewContentModeScaleAspectFit;
         view.layer.magnificationFilter = kCAFilterNearest;
         [cell.contentView addSubview:view];
+        // Date the skin was last seen on the account, like a skin timeline.
+        UILabel *date = [[UILabel alloc] initWithFrame:CGRectMake(0, bounds.size.height - 20, bounds.size.width, 16)];
+        date.tag = 101;
+        date.textAlignment = NSTextAlignmentCenter;
+        date.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
+        date.textColor = UIColor.secondaryLabelColor;
+        [cell.contentView addSubview:date];
         cell.layer.cornerRadius = 10;
         cell.backgroundColor = UIColor.secondarySystemBackgroundColor;
     }
@@ -448,6 +453,12 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
         if (thumb) [self.thumbs setObject:thumb forKey:item[@"path"]];
     }
     view.image = thumb;
+    static NSDateFormatter *dayFormat;
+    if (!dayFormat) {
+        dayFormat = [NSDateFormatter new];
+        [dayFormat setLocalizedDateFormatFromTemplate:@"dMMM"];
+    }
+    ((UILabel *)[cell.contentView viewWithTag:101]).text = [dayFormat stringFromDate:item[@"date"]];
     BOOL isActive = [item[@"hash"] isEqualToString:self.activeHash] && [item[@"variant"] isEqualToString:self.activeVariant];
     cell.layer.borderWidth = isActive ? 2 : 0;
     cell.layer.borderColor = UIColor.systemGreenColor.CGColor;
@@ -477,14 +488,6 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
 }
 
 #pragma mark Actions
-
-// NameMC keeps the full skin history of a player. Download a skin there, then add it here with "Add a .png…".
-- (void)actionNameMC {
-    NSString *name = self.playerName ?: BaseAuthenticator.current.authData[@"username"];
-    NSString *address = name.length ? [@"https://namemc.com/profile/" stringByAppendingString:
-        [name stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet]] : @"https://namemc.com";
-    [self presentViewController:[[SFSafariViewController alloc] initWithURL:[NSURL URLWithString:address]] animated:YES completion:nil];
-}
 
 - (void)actionChoose {
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
