@@ -1,3 +1,4 @@
+#import <SafariServices/SafariServices.h>
 #import <SceneKit/SceneKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "LauncherSkinViewController.h"
@@ -181,8 +182,9 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
     self.applyButton = [self buttonWithTitle:@"Apply this skin" action:@selector(actionApply) filled:YES];
     self.defaultButton = [self buttonWithTitle:@"Back to default skin" action:@selector(actionReset) filled:NO];
     self.applyButton.enabled = self.defaultButton.enabled = self.chooseButton.enabled = NO;
+    UIButton *nameMC = [self buttonWithTitle:@"Skin history on NameMC" action:@selector(actionNameMC) filled:NO];
 
-    UIStackView *column = [[UIStackView alloc] initWithArrangedSubviews:@[self.status, self.variantControl, self.chooseButton, self.applyButton, self.defaultButton]];
+    UIStackView *column = [[UIStackView alloc] initWithArrangedSubviews:@[self.status, self.variantControl, self.chooseButton, self.applyButton, self.defaultButton, nameMC]];
     column.axis = UILayoutConstraintAxisVertical;
     column.spacing = 10;
     column.translatesAutoresizingMaskIntoConstraints = NO;
@@ -475,6 +477,14 @@ static SCNNode *playerPart(CGImageRef t, CGFloat u, CGFloat v, CGFloat w, CGFloa
 }
 
 #pragma mark Actions
+
+// NameMC keeps the full skin history of a player. Download a skin there, then add it here with "Add a .png…".
+- (void)actionNameMC {
+    NSString *name = self.playerName ?: BaseAuthenticator.current.authData[@"username"];
+    NSString *address = name.length ? [@"https://namemc.com/profile/" stringByAppendingString:
+        [name stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet]] : @"https://namemc.com";
+    [self presentViewController:[[SFSafariViewController alloc] initWithURL:[NSURL URLWithString:address]] animated:YES completion:nil];
+}
 
 - (void)actionChoose {
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
